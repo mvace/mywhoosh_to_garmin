@@ -7,14 +7,24 @@ def sync():
         garmin.download_activities_list()
         garmin_activities = garmin.get_activities_list()
 
-    with MyWhooshSession() as mywhoosh:
-        if mywhoosh.download_activities(activities_list=garmin_activities):
-            print("Activities Downloaded")
-        else:
-            print("No Activities to be synced")
-            garmin.delete_cookies()
-            garmin.delete_files()
-            return
+    try:
+        with MyWhooshSession() as mywhoosh:
+            activities_downloaded = mywhoosh.download_activities(
+                activities_list=garmin_activities
+            )
+    except Exception as e:
+        print(f"Error while syncing from MyWhoosh: {e}")
+        garmin.delete_cookies()
+        garmin.delete_files()
+        raise
+
+    if activities_downloaded:
+        print("Activities Downloaded")
+    else:
+        print("No Activities to be synced")
+        garmin.delete_cookies()
+        garmin.delete_files()
+        return
 
     with GarminActionSession() as garmin:
         garmin.upload_activities()

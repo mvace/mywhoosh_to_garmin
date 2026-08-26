@@ -6,6 +6,8 @@ import os
 import csv
 from dotenv import load_dotenv
 
+load_dotenv()
+
 
 class GarminLoginSession:
     def __init__(self):
@@ -75,7 +77,7 @@ class GarminActionSession:
         self.context = None
         self.page = None
         self.current_dir = os.getcwd()
-        self.downloads_path = os.path.join(os.getcwd(), "activities\\")
+        self.downloads_path = os.path.join(os.getcwd(), "activities")
         os.makedirs(self.downloads_path, exist_ok=True)
         self.headless = True
 
@@ -148,7 +150,7 @@ class GarminActionSession:
             export_button.click()
         download = download_info.value
 
-        download.save_as(self.downloads_path + download.suggested_filename)
+        download.save_as(os.path.join(self.downloads_path, download.suggested_filename))
         self.page.wait_for_load_state()
         print("Activities List downloaded.")
 
@@ -180,7 +182,7 @@ class GarminActionSession:
         activities_list = []
         with open("activities/Activities.csv", mode="r", encoding="utf-8") as file:
             activities = csv.reader(file)
-            print(activities)
+            next(activities, None)
             for row in activities:
                 date = row[1].split()[0]
                 time = row[6]
