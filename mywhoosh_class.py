@@ -1,4 +1,5 @@
 from playwright.sync_api import sync_playwright, expect
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from dotenv import load_dotenv
 import os
 import csv
@@ -68,10 +69,10 @@ class MyWhooshSession:
         while True:
             try:
                 load_more_button = self.page.locator("button.ldmore")
-                expect(load_more_button).to_be_visible()
+                expect(load_more_button).to_be_visible(timeout=5000)
                 load_more_button.click()
                 self.page.wait_for_timeout(333)
-            except:
+            except PlaywrightTimeoutError:
                 print("MyWhoosh - All activities loaded.")
                 break
         self.page.wait_for_timeout(2000)
@@ -103,7 +104,7 @@ class MyWhooshSession:
                     download_button.click()
                 download = download_info.value
                 download.save_as(
-                    f"{self.downloads_path}\\{download.suggested_filename}"
+                    os.path.join(self.downloads_path, download.suggested_filename)
                 )
                 activities_download_counter += 1
                 self.page.wait_for_timeout(2000)

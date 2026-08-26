@@ -2,6 +2,6 @@
 .venv
 *.png
 activities/
-.json
-.csv
+*.json
+*.csv
 __pycache__/
