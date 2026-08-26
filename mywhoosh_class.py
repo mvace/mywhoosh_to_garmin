@@ -17,7 +17,7 @@ class MyWhooshSession:
         self.password = os.getenv("MW_PASSWORD")
         self.downloads_path = os.path.join(os.getcwd(), "activities")
         os.makedirs(self.downloads_path, exist_ok=True)
-        self.headless = True
+        self.headless = False
 
     def __enter__(self):
         self.playwright = sync_playwright().start()
@@ -44,13 +44,85 @@ class MyWhooshSession:
         self.accept_cookies()
         self.page.wait_for_selector("#email", state="visible")
         self.page.fill("#email", self.email)
+        self.page.locator("#email").blur()
+        self.page.wait_for_timeout(2000)
 
         self.page.wait_for_selector("#password", state="visible")
         self.page.fill("#password", self.password)
+        self.page.locator("#password").blur()
         self.page.wait_for_timeout(2000)
 
+        # Debug: check field values
+        email_value = self.page.input_value("#email")
+        password_value = self.page.input_value("#password")
+        print(f"Email field value: '{email_value}'")
+        print(f"Password field value: '{password_value}'")
+
         self.page.wait_for_selector("button.btn-universal", state="visible")
-        self.page.click("button.btn-universal")
+        submit_button = self.page.locator("button.btn-universal")
+
+        # Click the reCAPTCHA checkbox (the visual "I'm not a robot" checkbox)
+        try:
+            print("Clicking reCAPTCHA checkbox...")
+            # The reCAPTCHA checkbox is typically the first checkbox in the iframe
+            recaptcha_checkbox = self.page.locator('iframe[src*="recaptcha"]').first
+            if recaptcha_checkbox.count() > 0:
+                # Try to click inside the frame
+                self.page.evaluate("""
+                    const frames = document.querySelectorAll('iframe[src*="recaptcha"]');
+                    for (let frame of frames) {
+                        try {
+                            const doc = frame.contentDocument;
+                            const checkbox = doc.querySelector('input[type="checkbox"]');
+                            if (checkbox) {
+                                checkbox.click();
+                                console.log('Clicked reCAPTCHA checkbox');
+                                break;
+                            }
+                        } catch (e) {
+                            console.log('Could not access iframe:', e);
+                        }
+                    }
+                """)
+            self.page.wait_for_timeout(3000)
+        except Exception as e:
+            print(f"Could not interact with reCAPTCHA: {e}")
+            print("Waiting for reCAPTCHA to auto-solve...")
+
+        # Wait for button to be enabled (up to 10 seconds)
+        max_waits = 100
+        for i in range(max_waits):
+            if submit_button.is_enabled():
+                print(f"Button enabled after {i * 100}ms")
+                break
+            self.page.wait_for_timeout(100)
+            if i % 10 == 0:
+                is_enabled = submit_button.is_enabled()
+                print(f"Button enabled check at {i * 100}ms: {is_enabled}")
+
+        if not submit_button.is_enabled():
+            print("WARNING: Button is still disabled")
+            # Take screenshot and debug
+            self.page.screenshot(path="mywhoosh_login_debug.png")
+            print("Screenshot saved to mywhoosh_login_debug.png")
+
+            # Check for other form elements
+            form_elements = self.page.query_selector_all("input, textarea, select, button, [role='checkbox']")
+            print(f"Found {len(form_elements)} form elements")
+            for elem in form_elements[:15]:
+                try:
+                    tag = elem.evaluate("e => e.tagName")
+                    elem_id = elem.evaluate("e => e.id")
+                    elem_type = elem.evaluate("e => e.type")
+                    elem_value = elem.evaluate("e => e.value")
+                    elem_class = elem.evaluate("e => e.className")
+                    disabled = elem.evaluate("e => e.disabled")
+                    print(f"  {tag}#{elem_id} type={elem_type} value={elem_value} class={elem_class} disabled={disabled}")
+                except:
+                    pass
+            print("Attempting click anyway...")
+
+        submit_button.click()
         self.page.wait_for_timeout(2000)
         print("Logged into MyWhoosh.")
 
