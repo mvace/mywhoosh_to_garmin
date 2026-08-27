@@ -29,18 +29,18 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-```bash
-playwright install
-```
+No browser is needed - the script talks to the MyWhoosh and Garmin Connect
+APIs directly. If your Garmin account uses multi-factor authentication, the
+first run prompts for a code and caches the session in `~/.garminconnect`.
 
 
 ### Configure environment variables
 1. Rename `.env.example` to `.env`
 2. Open `.env` file and fill in your credentials:
-  - MYWHOOSH_EMAIL: Your MyWhoosh account email
-  - MYWHOOSH_PASSWORD: Your MyWhoosh account password
-  - GARMIN_EMAIL: Your Garmin Connect email
-  - GARMIN_PASSWORD: Your Garmin Connect password
+  - MW_EMAIL: Your MyWhoosh account email
+  - MW_PASSWORD: Your MyWhoosh account password
+  - GC_EMAIL: Your Garmin Connect email
+  - GC_PASSWORD: Your Garmin Connect password
 
 ### Security Notice
 Your credentials are stored locally in the `.env` file on your machine only. These credentials are used solely for authentication with MyWhoosh and Garmin Connect websites. The script does not transmit, store, or log your credentials anywhere else. As this is a client-side application, the repository owner and contributors have no access to your personal login information. We recommend reviewing the source code for transparency about credential handling.

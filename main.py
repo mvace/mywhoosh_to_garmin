@@ -1,16 +1,11 @@
 import os
-from garmin_class import GarminLoginSession, GarminActionSession
+
+from garmin_class import GarminSession
 from mywhoosh_class import MyWhooshSession
 
 
 def cleanup_files():
     downloads_path = os.path.join(os.getcwd(), "activities")
-    cookies_file = "garmin_cookies.json"
-
-    if os.path.exists(cookies_file):
-        os.remove(cookies_file)
-        print("Garmin cookies deleted.")
-
     if os.path.exists(downloads_path):
         for file in os.listdir(downloads_path):
             os.remove(os.path.join(downloads_path, file))
@@ -18,40 +13,45 @@ def cleanup_files():
 
 
 def sync():
-    with GarminLoginSession() as garmin_login:
-        garmin_login.download_activities_list()
-        garmin_activities = garmin_login.get_activities_list()
+    with MyWhooshSession() as mywhoosh, GarminSession() as garmin:
+        activities = mywhoosh.get_activities()
+        if not activities:
+            print("No MyWhoosh activities found.")
+            return
 
-    activities_downloaded = False
-    try:
-        print("Attempting MyWhoosh login (if this hangs, reCAPTCHA is blocking)...")
-        with MyWhooshSession() as mywhoosh:
-            activities_downloaded = mywhoosh.download_activities(
-                activities_list=garmin_activities
-            )
-    except Exception as e:
-        print(f"\n⚠️  MyWhoosh sync failed: {type(e).__name__}")
-        print(f"   This is expected if reCAPTCHA is blocking the login.")
-        print(f"   Error: {str(e)[:100]}...")
-        print(f"\n   Note: You can manually log into MyWhoosh once, then we can use saved cookies.")
-        print(f"   For now, skipping MyWhoosh sync and using only Garmin activities.\n")
-        activities_downloaded = False
+        # Only look back as far as the oldest ride we might need to sync.
+        oldest = min(a["date"] for a in activities if a.get("date"))
+        since = mywhoosh.get_activity_date({"date": oldest})
+        synced = garmin.get_synced_starts(since)
 
-    if activities_downloaded:
-        print("Activities Downloaded from MyWhoosh")
-        with GarminActionSession() as garmin:
-            garmin.upload_activities()
-        cleanup_files()
-    else:
-        print("\nNo new MyWhoosh activities to sync")
-        print("Garmin activities CSV saved to: ./activities/Activities.csv")
-        print("Garmin cookies saved to: ./garmin_cookies.json")
-        print("\nYou can now:")
-        print("  1. Review the CSV file manually")
-        print("  2. Fix MyWhoosh login (reCAPTCHA issue) and run again")
-        print("  3. Use GarminActionSession to manually upload activities")
-        cleanup_files()
-        print("\nSync complete!")
+        new_activities = []
+        for activity in activities:
+            start = mywhoosh.get_activity_start(activity)
+            if start is None:
+                print(
+                    f"Skipping activity {activity['activityFileId']} - "
+                    "MyWhoosh reports no date for it."
+                )
+            elif start not in synced:
+                new_activities.append(activity)
+
+        if not new_activities:
+            print("No new MyWhoosh activities to sync.")
+            return
+
+        print(f"{len(new_activities)} new activities to sync.")
+        files = []
+        for activity in new_activities:
+            try:
+                files.append(mywhoosh.download_activity_file(activity))
+            except Exception as e:
+                print(f"Could not download {mywhoosh.get_activity_start(activity)}: {e}")
+
+        if files:
+            garmin.upload_activities(files)
+
+    cleanup_files()
+    print("Sync complete!")
 
 
 if __name__ == "__main__":
